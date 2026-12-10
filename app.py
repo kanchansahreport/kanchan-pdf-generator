@@ -1,13 +1,16 @@
 
 
+
 import streamlit as st
 import io
 import zipfile
 import re
 from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer
+)
+from reportlab.lib.styles import getSampleStyleSheet
 
 st.set_page_config(
     page_title="Kanchan Bulk PDF Generator",
@@ -15,48 +18,65 @@ st.set_page_config(
 )
 
 st.title("📄 Kanchan Bulk PDF Generator")
-st.write("Generate up to 500 PDFs with unique keywords.")
+st.write("Create up to 500 PDFs with different questions.")
 
 title = st.text_input("Common PDF Title")
-content = st.text_area("Common PDF Content", height=220)
 
-keywords = st.text_area(
-    "Enter different keywords (one keyword per line)",
-    height=220,
-    placeholder="Expedia teléfono\nExpedia atención\nExpedia reservas"
+filename = st.text_input(
+    "PDF File Name",
+    placeholder="Expedia"
+)
+
+content = st.text_area(
+    "Common PDF Content",
+    height=250
+)
+
+questions = st.text_area(
+    "Enter Questions (one question per line)",
+    height=250,
+    placeholder="¿Cómo hablar con una persona en Expedia?\n¿Cómo llamar a Expedia desde México?\n¿Cómo contactar con Expedia en español?"
 )
 
 if st.button("Generate PDFs", type="primary"):
-    keyword_list = [
-        k.strip() for k in keywords.splitlines() if k.strip()
+
+    question_list = [
+        q.strip() for q in questions.splitlines()
+        if q.strip()
     ]
 
+    safe_prefix = re.sub(
+        r"[^a-zA-Z0-9_-]+",
+        "_",
+        filename.strip()
+    ).strip("_")
+
     if not title.strip():
-        st.error("Please enter a PDF title.")
+        st.error("Enter a PDF title.")
+    elif not safe_prefix:
+        st.error("Enter a PDF file name.")
     elif not content.strip():
-        st.error("Please enter PDF content.")
-    elif not keyword_list:
-        st.error("Please enter at least one keyword.")
-    elif len(keyword_list) > 500:
-        st.error("Maximum 500 keywords are allowed.")
+        st.error("Enter common PDF content.")
+    elif not question_list:
+        st.error("Enter at least one question.")
+    elif len(question_list) > 500:
+        st.error("Maximum 500 questions allowed.")
+
     else:
         zip_buffer = io.BytesIO()
         styles = getSampleStyleSheet()
 
-        title_style = styles["Title"]
-        body_style = styles["Normal"]
-        keyword_style = ParagraphStyle(
-            "Keyword",
-            parent=styles["Heading2"]
-        )
-
         with zipfile.ZipFile(
-            zip_buffer, "w", zipfile.ZIP_DEFLATED
+            zip_buffer,
+            "w",
+            zipfile.ZIP_DEFLATED
         ) as zip_file:
 
             progress = st.progress(0)
 
-            for i, keyword in enumerate(keyword_list, 1):
+            for i, question in enumerate(
+                question_list, 1
+            ):
                 pdf_buffer = io.BytesIO()
 
                 doc = SimpleDocTemplate(
@@ -65,41 +85,48 @@ if st.button("Generate PDFs", type="primary"):
                 )
 
                 story = [
-                    Paragraph(escape(title), title_style),
-                    Spacer(1, 20),
                     Paragraph(
-                        escape(content).replace("\n", "<br/>"),
-                        body_style
+                        escape(title),
+                        styles["Title"]
                     ),
                     Spacer(1, 20),
-                    Paragraph("Keyword: " + escape(keyword),
-                              keyword_style)
+
+                    Paragraph(
+                        escape(question),
+                        styles["Heading2"]
+                    ),
+                    Spacer(1, 20),
+
+                    Paragraph(
+                        escape(content).replace(
+                            "\n", "<br/>"
+                        ),
+                        styles["Normal"]
+                    )
                 ]
 
                 doc.build(story)
 
-                safe_keyword = re.sub(
-                    r"[^a-zA-Z0-9_-]+", "_", keyword
-                ).strip("_")[:50]
-
-                filename = f"PDF_{i:03d}_{safe_keyword or 'keyword'}.pdf"
+                pdf_name = f"{safe_prefix}{i}.pdf"
 
                 zip_file.writestr(
-                    filename,
+                    pdf_name,
                     pdf_buffer.getvalue()
                 )
 
-                progress.progress(i / len(keyword_list))
+                progress.progress(
+                    i / len(question_list)
+                )
 
         zip_buffer.seek(0)
 
         st.success(
-            f"Successfully generated {len(keyword_list)} PDFs!"
+            f"{len(question_list)} PDFs generated successfully!"
         )
 
         st.download_button(
-            "📥 Download All PDFs (ZIP)",
+            "📥 Download All PDFs",
             data=zip_buffer.getvalue(),
-            file_name="Kanchan_Bulk_PDFs.zip",
+            file_name=f"{safe_prefix}_PDFs.zip",
             mime="application/zip"
         )
