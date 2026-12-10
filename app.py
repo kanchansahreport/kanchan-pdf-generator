@@ -1,49 +1,62 @@
 
+
 import streamlit as st
 import io
 import zipfile
+import re
+from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-from reportlab.lib.styles import getSampleStyleSheet
-from xml.sax.saxutils import escape
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 st.set_page_config(
-    page_title="Kanchan PDF Generator",
-    page_icon="📄",
-    layout="centered"
+    page_title="Kanchan Bulk PDF Generator",
+    page_icon="📄"
 )
 
 st.title("📄 Kanchan Bulk PDF Generator")
-st.write("Generate up to 500 PDF files in one click.")
+st.write("Generate up to 500 PDFs with unique keywords.")
 
-text = st.text_area(
-    "Enter your PDF content",
-    height=200,
-    placeholder="Type your text here..."
+title = st.text_input("Common PDF Title")
+content = st.text_area("Common PDF Content", height=220)
+
+keywords = st.text_area(
+    "Enter different keywords (one keyword per line)",
+    height=220,
+    placeholder="Expedia teléfono\nExpedia atención\nExpedia reservas"
 )
-
-quantity = st.number_input(
-    "Number of PDFs",
-    min_value=1,
-    max_value=500,
-    value=10,
-    step=1
-)
-
-prefix = st.text_input("PDF file name", "Kanchan")
 
 if st.button("Generate PDFs", type="primary"):
-    if not text.strip():
-        st.error("Please enter some text first.")
+    keyword_list = [
+        k.strip() for k in keywords.splitlines() if k.strip()
+    ]
+
+    if not title.strip():
+        st.error("Please enter a PDF title.")
+    elif not content.strip():
+        st.error("Please enter PDF content.")
+    elif not keyword_list:
+        st.error("Please enter at least one keyword.")
+    elif len(keyword_list) > 500:
+        st.error("Maximum 500 keywords are allowed.")
     else:
         zip_buffer = io.BytesIO()
+        styles = getSampleStyleSheet()
+
+        title_style = styles["Title"]
+        body_style = styles["Normal"]
+        keyword_style = ParagraphStyle(
+            "Keyword",
+            parent=styles["Heading2"]
+        )
 
         with zipfile.ZipFile(
-            zip_buffer, "w",
-            zipfile.ZIP_DEFLATED
+            zip_buffer, "w", zipfile.ZIP_DEFLATED
         ) as zip_file:
 
-            for i in range(1, int(quantity) + 1):
+            progress = st.progress(0)
+
+            for i, keyword in enumerate(keyword_list, 1):
                 pdf_buffer = io.BytesIO()
 
                 doc = SimpleDocTemplate(
@@ -51,29 +64,42 @@ if st.button("Generate PDFs", type="primary"):
                     pagesize=A4
                 )
 
-                styles = getSampleStyleSheet()
                 story = [
+                    Paragraph(escape(title), title_style),
+                    Spacer(1, 20),
                     Paragraph(
-                        escape(text).replace("\n", "<br/>"),
-                        styles["Normal"]
+                        escape(content).replace("\n", "<br/>"),
+                        body_style
                     ),
-                    Spacer(1, 12)
+                    Spacer(1, 20),
+                    Paragraph("Keyword: " + escape(keyword),
+                              keyword_style)
                 ]
 
                 doc.build(story)
 
+                safe_keyword = re.sub(
+                    r"[^a-zA-Z0-9_-]+", "_", keyword
+                ).strip("_")[:50]
+
+                filename = f"PDF_{i:03d}_{safe_keyword or 'keyword'}.pdf"
+
                 zip_file.writestr(
-                    f"{prefix}{i}.pdf",
+                    filename,
                     pdf_buffer.getvalue()
                 )
 
+                progress.progress(i / len(keyword_list))
+
         zip_buffer.seek(0)
 
-        st.success(f"{quantity} PDFs generated successfully!")
+        st.success(
+            f"Successfully generated {len(keyword_list)} PDFs!"
+        )
 
         st.download_button(
             "📥 Download All PDFs (ZIP)",
-            data=zip_buffer,
-            file_name="Kanchan_PDFs.zip",
+            data=zip_buffer.getvalue(),
+            file_name="Kanchan_Bulk_PDFs.zip",
             mime="application/zip"
         )
