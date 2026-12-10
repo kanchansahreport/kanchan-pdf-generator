@@ -1,10 +1,12 @@
 
 
 
+
 import streamlit as st
 import io
 import zipfile
 import re
+import hmac
 from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import A4
 from reportlab.platypus import (
@@ -17,8 +19,40 @@ st.set_page_config(
     page_icon="📄"
 )
 
+# PASSWORD LOGIN
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+def login():
+    st.title("🔐 Kanchan PDF Generator")
+    st.subheader("Login Required")
+
+    password = st.text_input(
+        "Enter Password",
+        type="password"
+    )
+
+    if st.button("Login", type="primary"):
+        if hmac.compare_digest(
+            password,
+            st.secrets["APP_PASSWORD"]
+        ):
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.error("Incorrect password!")
+
+if not st.session_state.authenticated:
+    login()
+    st.stop()
+
+# MAIN PDF GENERATOR
 st.title("📄 Kanchan Bulk PDF Generator")
-st.write("Create up to 500 PDFs with different questions.")
+st.write("Generate up to 500 PDFs with different questions.")
+
+if st.button("Logout"):
+    st.session_state.authenticated = False
+    st.rerun()
 
 title = st.text_input("Common PDF Title")
 
@@ -34,8 +68,7 @@ content = st.text_area(
 
 questions = st.text_area(
     "Enter Questions (one question per line)",
-    height=250,
-    placeholder="¿Cómo hablar con una persona en Expedia?\n¿Cómo llamar a Expedia desde México?\n¿Cómo contactar con Expedia en español?"
+    height=250
 )
 
 if st.button("Generate PDFs", type="primary"):
@@ -61,7 +94,6 @@ if st.button("Generate PDFs", type="primary"):
         st.error("Enter at least one question.")
     elif len(question_list) > 500:
         st.error("Maximum 500 questions allowed.")
-
     else:
         zip_buffer = io.BytesIO()
         styles = getSampleStyleSheet()
@@ -90,13 +122,11 @@ if st.button("Generate PDFs", type="primary"):
                         styles["Title"]
                     ),
                     Spacer(1, 20),
-
                     Paragraph(
                         escape(question),
                         styles["Heading2"]
                     ),
                     Spacer(1, 20),
-
                     Paragraph(
                         escape(content).replace(
                             "\n", "<br/>"
