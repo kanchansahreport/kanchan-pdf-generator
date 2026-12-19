@@ -136,6 +136,13 @@ def generate_content(
             keyword=f"{topic}: {keyword}"
         )
 
+        # Add phone number to EVERY answer
+        answer += (
+            f" Para recibir asistencia, "
+            f"puedes comunicarte al "
+            f"{phone_number}."
+        )
+
         items.append({
             "heading": question,
             "body": answer
@@ -143,8 +150,6 @@ def generate_content(
 
     return {
         "title": f"{title} - {topic} - {keyword}",
-        "keyword": keyword,
-        "phone_number": phone_number,
         "sections": items
     }
 
@@ -199,18 +204,6 @@ def make_pdf(document_items):
         spaceAfter=10
     )
 
-    phone_style = ParagraphStyle(
-        "PhoneNumber",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=11,
-        leading=16,
-        textColor=colors.HexColor(NAVY),
-        alignment=TA_LEFT,
-        spaceBefore=14,
-        spaceAfter=10
-    )
-
     story = []
 
     for doc_index, document in enumerate(document_items):
@@ -239,15 +232,6 @@ def make_pdf(document_items):
             )
 
             story.append(Spacer(1, 8))
-
-        if document.get("phone_number"):
-            story.append(
-                Paragraph(
-                    "<b>Teléfono:</b> " +
-                    escape(document["phone_number"]),
-                    phone_style
-                )
-            )
 
         if doc_index < len(document_items) - 1:
             story.append(PageBreak())
@@ -497,10 +481,6 @@ if generated:
         )
 
         st.write(item["body"])
-
-    st.markdown(
-        f"**Phone Number:** {escape(document['phone_number'])}"
-    )
 
     if st.button(
         "Clear All",
