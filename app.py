@@ -118,7 +118,8 @@ def generate_content(
     brand,
     topic,
     keyword,
-    question_count
+    question_count,
+    phone_number
 ):
 
     items = []
@@ -142,6 +143,8 @@ def generate_content(
 
     return {
         "title": f"{title} - {topic} - {keyword}",
+        "keyword": keyword,
+        "phone_number": phone_number,
         "sections": items
     }
 
@@ -196,6 +199,18 @@ def make_pdf(document_items):
         spaceAfter=10
     )
 
+    phone_style = ParagraphStyle(
+        "PhoneNumber",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=11,
+        leading=16,
+        textColor=colors.HexColor(NAVY),
+        alignment=TA_LEFT,
+        spaceBefore=14,
+        spaceAfter=10
+    )
+
     story = []
 
     for doc_index, document in enumerate(document_items):
@@ -224,6 +239,15 @@ def make_pdf(document_items):
             )
 
             story.append(Spacer(1, 8))
+
+        if document.get("phone_number"):
+            story.append(
+                Paragraph(
+                    "<b>Teléfono:</b> " +
+                    escape(document["phone_number"]),
+                    phone_style
+                )
+            )
 
         if doc_index < len(document_items) - 1:
             story.append(PageBreak())
@@ -267,6 +291,11 @@ brand = st.text_input(
 topic = st.text_input(
     "Main Topic",
     value="Atención al cliente"
+)
+
+phone_number = st.text_input(
+    "Phone Number",
+    placeholder="Enter your phone number"
 )
 
 
@@ -393,6 +422,10 @@ if st.button(
 
         st.error("Please enter a main topic.")
 
+    elif not phone_number.strip():
+
+        st.error("Please enter Phone Number.")
+
     elif not keywords:
 
         st.error("Please enter keywords.")
@@ -410,7 +443,8 @@ if st.button(
                 brand=brand.strip(),
                 topic=topic.strip(),
                 keyword=keyword,
-                question_count=int(question_count)
+                question_count=int(question_count),
+                phone_number=phone_number.strip()
             )
 
             st.session_state.generated.append({
@@ -463,6 +497,10 @@ if generated:
         )
 
         st.write(item["body"])
+
+    st.markdown(
+        f"**Phone Number:** {escape(document['phone_number'])}"
+    )
 
     if st.button(
         "Clear All",
@@ -530,6 +568,5 @@ if generated:
     )
 
     st.caption(
-        "Each keyword gets a separate PDF containing SEO questions and answers."
+        "Each keyword gets a separate PDF containing SEO questions, answers and phone number."
     )
-
