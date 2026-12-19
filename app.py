@@ -4,403 +4,532 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, PageBreak
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.units import inch
-from reportlab.lib.utils import simpleSplit
 from xml.sax.saxutils import escape
 from io import BytesIO
 import zipfile
+import csv
 import re
-
 
 st.set_page_config(
     page_title="Kanchan PDF Generator",
-    page_icon="📄",
     layout="wide"
 )
 
+NAVY = "#102C54"
+
 st.title("Kanchan PDF Generator")
-st.write("Enter your topic and keywords to generate PDF content.")
+st.caption("Spanish SEO Content Generator • Bulk Keywords • PDF Export")
+
+if "generated" not in st.session_state:
+    st.session_state.generated = []
+
+if "keywords" not in st.session_state:
+    st.session_state.keywords = ""
 
 
-QUESTION_PATTERNS = [
-    "What is {keyword}?",
-    "Why is {keyword} important?",
-    "What are the main benefits of {keyword}?",
-    "How does {keyword} work?",
-    "What are the key features of {keyword}?",
-    "Who can benefit from {keyword}?",
-    "When should you consider {keyword}?",
-    "How can you choose the right {keyword}?",
-    "What should you know about {keyword}?",
-    "What makes {keyword} useful?",
-    "What are the common uses of {keyword}?",
-    "How can {keyword} improve everyday life?",
-    "What factors should you consider about {keyword}?",
-    "What are the different types of {keyword}?",
-    "How do you get started with {keyword}?",
-    "What are the important points about {keyword}?",
-    "How can you make the most of {keyword}?",
-    "What are the common mistakes related to {keyword}?",
-    "How can you maintain {keyword}?",
-    "What should beginners know about {keyword}?",
-    "What are the advantages of {keyword}?",
-    "Are there any limitations of {keyword}?",
-    "How can you compare different {keyword} options?",
-    "What makes a good {keyword}?",
-    "How can you use {keyword} effectively?",
-    "What are the latest trends related to {keyword}?",
-    "How can you find reliable information about {keyword}?",
-    "What should you check before choosing {keyword}?",
-    "How can {keyword} meet your needs?",
-    "What is the future of {keyword}?",
-    "How can you get better results with {keyword}?",
-    "What are the essential elements of {keyword}?",
-    "How does {keyword} fit into daily routines?",
-    "What are the most useful tips about {keyword}?",
-    "How can you understand {keyword} better?",
-    "What should you avoid when considering {keyword}?",
-    "How can you evaluate {keyword}?",
-    "What are the practical applications of {keyword}?",
-    "How can you make an informed decision about {keyword}?",
-    "What are the key takeaways about {keyword}?",
-    "Why do people choose {keyword}?",
-    "How can you get the best value from {keyword}?",
-    "What makes {keyword} different?",
-    "How can you learn more about {keyword}?",
-    "What are the important considerations for {keyword}?",
-    "How can {keyword} support your goals?",
-    "What should you look for in {keyword}?",
-    "How can you use {keyword} responsibly?",
-    "What is worth remembering about {keyword}?",
-    "How can you make a smart choice about {keyword}?"
+# ---------------- SEO QUESTIONS ----------------
+
+QUESTIONS = [
+    "¿Cómo puedo hablar con una persona en vivo en {brand}?",
+    "¿Cómo puedo comunicarme con atención al cliente de {brand}?",
+    "¿Cómo llamar a {brand} desde México?",
+    "¿Cómo contactar con un agente en vivo de {brand}?",
+    "¿Cómo puedo hablar con un representante humano de {brand}?",
+    "¿Cuál es la mejor manera de contactar con {brand}?",
+    "¿Cómo recibir asistencia personalizada de {brand}?",
+    "¿Cómo puedo resolver un problema con mi reservación?",
+    "¿Cómo solicitar ayuda con una reserva de {brand}?",
+    "¿Cómo cambiar una reservación en {brand}?",
+    "¿Cómo cancelar una reserva de {brand}?",
+    "¿Cómo puedo solicitar un reembolso?",
+    "¿Cómo consultar el estado de mi reservación?",
+    "¿Cómo puedo modificar los datos de mi vuelo?",
+    "¿Cómo obtener ayuda con el equipaje?",
+    "¿Cómo resolver problemas durante el check-in?",
+    "¿Cómo comunicarme con un asesor de servicio al cliente?",
+    "¿Cómo hablar con un agente sobre un vuelo?",
+    "¿Cómo recibir ayuda con un boleto de avión?",
+    "¿Cómo verificar los detalles de una reservación?",
+    "¿Cómo solicitar asistencia para un viaje?",
+    "¿Cómo puedo recibir atención en español?",
+    "¿Cómo contactar con un representante por teléfono?",
+    "¿Cómo solucionar un error en mi reservación?",
+    "¿Qué hacer si no puedo acceder a mi itinerario?",
+    "¿Cómo pedir información sobre cambios de vuelo?",
+    "¿Cómo consultar las políticas de equipaje?",
+    "¿Cómo obtener ayuda con una cancelación?",
+    "¿Cómo solicitar información sobre tarifas?",
+    "¿Cómo puedo confirmar mi reservación?",
+    "¿Cómo contactar con {brand} para una consulta urgente?",
+    "¿Cómo recibir orientación antes de viajar?",
+    "¿Cómo obtener ayuda con los datos del pasajero?",
+    "¿Cómo solucionar un problema con mi boleto?",
+    "¿Cómo comunicarme con un asesor de reservaciones?",
+    "¿Cómo puedo consultar las opciones de atención al cliente?",
+    "¿Cómo pedir ayuda con un vuelo retrasado?",
+    "¿Cómo recibir asistencia si cambia mi itinerario?",
+    "¿Cómo puedo hacer una consulta sobre mi viaje?",
+    "¿Cómo obtener información sobre servicios adicionales?",
+    "¿Cómo hablar con una persona real sobre mi reserva?",
+    "¿Cómo puedo contactar con soporte al cliente?",
+    "¿Cómo recibir ayuda para gestionar mi itinerario?",
+    "¿Cómo solicitar información sobre el proceso de reembolso?",
+    "¿Cómo resolver dudas sobre mi próximo viaje?",
+    "¿Cómo puedo comunicarme desde otro país?",
+    "¿Cómo recibir atención para modificar un boleto?",
+    "¿Cómo consultar las opciones disponibles para mi reserva?",
+    "¿Cómo obtener asistencia con una solicitud pendiente?",
+    "¿Cómo encontrar ayuda para mi viaje con {brand}?"
 ]
 
+
+# ---------------- ANSWER TEMPLATES ----------------
 
 ANSWER_TEMPLATES = [
-    "{keyword} is an important subject that can be useful in different situations. Understanding its basic purpose helps people make better-informed decisions. It is always helpful to consider your needs before choosing an option.",
-    "The importance of {keyword} depends on how it is used and what someone wants to achieve. Learning about its features, uses, and limitations can help people understand its value.",
-    "There are several benefits associated with {keyword}. The right approach depends on individual requirements, available options, and the purpose for which it is being considered.",
-    "To understand {keyword}, start by learning its basic features and common uses. Compare relevant information and choose an approach that matches your requirements.",
-    "A good understanding of {keyword} can make the decision-making process easier. Focus on quality, usefulness, reliability, and the specific features that matter to you.",
-    "People may choose {keyword} for different reasons. Before making a decision, consider your expectations, compare available choices, and review reliable information.",
-    "The best way to approach {keyword} is to understand your requirements first. Research the available options and pay attention to important details before proceeding.",
-    "When learning about {keyword}, it is useful to focus on practical information. Consider its advantages, possible limitations, and how it fits your everyday needs.",
-    "Choosing the right option related to {keyword} requires careful consideration. Look at the available features, compare alternatives, and make a decision based on your priorities.",
-    "Overall, {keyword} can offer useful possibilities when approached thoughtfully. Learning the basics and understanding your own needs are important steps."
+    "Si necesitas información sobre {keyword}, puedes comenzar revisando los datos de tu reservación y preparando el número de confirmación. Para recibir orientación, utiliza los canales oficiales de atención disponibles. Explica claramente tu situación y proporciona la información necesaria para identificar tu solicitud.",
+
+    "Cuando tengas una consulta relacionada con {keyword}, explica claramente tu situación y proporciona los datos necesarios para identificar tu solicitud. Esto puede facilitar la orientación sobre los siguientes pasos y las opciones disponibles.",
+
+    "Para gestionar una solicitud sobre {keyword}, conviene tener a mano el itinerario, el nombre del pasajero y cualquier comprobante relacionado. Describe el problema de forma concreta y consulta las opciones disponibles antes de realizar cualquier cambio.",
+
+    "Si buscas ayuda con {keyword}, revisa primero la información de tu cuenta y los detalles del servicio contratado. Después, puedes consultar las alternativas de atención disponibles para conocer cómo continuar con tu solicitud.",
+
+    "Una consulta sobre {keyword} puede requerir verificar las condiciones de la reserva, las fechas y los datos del pasajero. Mantener esta información organizada ayuda a explicar mejor tu caso y facilita la consulta.",
+
+    "Para resolver dudas acerca de {keyword}, prepara una explicación breve de tu situación y conserva los documentos relacionados con tu viaje. Consulta las opciones de asistencia disponibles antes de realizar cualquier modificación.",
+
+    "Si tu solicitud está relacionada con {keyword}, comprueba las condiciones aplicables y revisa si existe alguna actualización en tu itinerario. Identifica qué necesitas consultar y reúne la información correspondiente.",
+
+    "Al solicitar información sobre {keyword}, es útil indicar qué necesitas cambiar, consultar o confirmar. Ten preparados los datos de la reserva para que la consulta sea más clara y organizada.",
+
+    "Para obtener orientación sobre {keyword}, identifica primero el tipo de problema y reúne los documentos correspondientes. Una explicación detallada puede ayudar a comprender mejor tu situación y encontrar las opciones disponibles.",
+
+    "Si necesitas gestionar {keyword}, revisa cuidadosamente las condiciones del servicio y guarda cualquier confirmación recibida. Comprueba la información disponible antes de continuar con tu solicitud."
 ]
 
 
-def clean_text(text):
-    return escape(str(text).strip())
+# ---------------- GENERATE CONTENT ----------------
 
+def generate_content(
+    title,
+    brand,
+    topic,
+    keyword,
+    question_count
+):
 
-def make_questions(keyword):
-    questions = []
-    for pattern in QUESTION_PATTERNS:
-        questions.append(pattern.format(keyword=keyword))
-    return questions
+    items = []
 
+    for i in range(question_count):
 
-def make_answer(keyword, question_number):
-    template = ANSWER_TEMPLATES[
-        (question_number - 1) % len(ANSWER_TEMPLATES)
-    ]
-    return template.format(keyword=keyword)
+        question = QUESTIONS[i].format(
+            brand=brand
+        )
 
+        answer = ANSWER_TEMPLATES[
+            i % len(ANSWER_TEMPLATES)
+        ].format(
+            keyword=f"{topic}: {keyword}"
+        )
 
-def generate_content(topic, keyword):
-    content = []
-
-    questions = make_questions(keyword)
-
-    for number, question in enumerate(questions, start=1):
-        answer = make_answer(keyword, number)
-
-        content.append({
-            "question": question,
-            "answer": answer
+        items.append({
+            "heading": question,
+            "body": answer
         })
 
-    return content
+    return {
+        "title": f"{title} - {topic} - {keyword}",
+        "sections": items
+    }
 
 
-def create_pdf(topic, keyword, content):
+# ---------------- PDF CREATION ----------------
+
+def make_pdf(document_items):
+
     buffer = BytesIO()
 
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=0.65 * inch,
-        leftMargin=0.65 * inch,
-        topMargin=0.65 * inch,
-        bottomMargin=0.65 * inch
+        rightMargin=48,
+        leftMargin=48,
+        topMargin=48,
+        bottomMargin=48
     )
-
-    navy = colors.HexColor("#102C54")
 
     styles = getSampleStyleSheet()
 
-    topic_style = ParagraphStyle(
-        "TopicStyle",
+    title_style = ParagraphStyle(
+        "CustomTitle",
         parent=styles["Title"],
         fontName="Helvetica-Bold",
-        fontSize=20,
-        leading=26,
-        textColor=navy,
+        fontSize=17,
+        leading=23,
+        textColor=colors.HexColor(NAVY),
         alignment=TA_LEFT,
-        spaceAfter=14
-    )
-
-    keyword_style = ParagraphStyle(
-        "KeywordStyle",
-        parent=styles["Heading2"],
-        fontName="Helvetica-Bold",
-        fontSize=15,
-        leading=20,
-        textColor=navy,
-        alignment=TA_LEFT,
-        spaceBefore=8,
-        spaceAfter=12
+        spaceAfter=20
     )
 
     question_style = ParagraphStyle(
-        "QuestionStyle",
+        "QuestionH2",
         parent=styles["Heading2"],
         fontName="Helvetica-Bold",
-        fontSize=13,
-        leading=18,
-        textColor=navy,
+        fontSize=14,
+        leading=19,
+        textColor=colors.HexColor(NAVY),
         alignment=TA_LEFT,
-        spaceBefore=12,
-        spaceAfter=6,
-        keepWithNext=True
+        spaceBefore=14,
+        spaceAfter=7
     )
 
-    answer_style = ParagraphStyle(
-        "AnswerStyle",
+    body_style = ParagraphStyle(
+        "Answer",
         parent=styles["BodyText"],
         fontName="Helvetica",
-        fontSize=10.5,
-        leading=16,
-        textColor=colors.HexColor("#222222"),
+        fontSize=10,
+        leading=15,
         alignment=TA_LEFT,
         spaceAfter=10
     )
 
     story = []
 
-    story.append(
-        Paragraph(clean_text(topic), topic_style)
-    )
-
-    story.append(
-        Paragraph("Keyword: " + clean_text(keyword), keyword_style)
-    )
-
-    story.append(Spacer(1, 8))
-
-    for item in content:
-        story.append(
-            Paragraph(clean_text(item["question"]), question_style)
-        )
+    for doc_index, document in enumerate(document_items):
 
         story.append(
-            Paragraph(clean_text(item["answer"]), answer_style)
+            Paragraph(
+                escape(document["title"]),
+                title_style
+            )
         )
+
+        for item in document["sections"]:
+
+            story.append(
+                Paragraph(
+                    escape(item["heading"]),
+                    question_style
+                )
+            )
+
+            story.append(
+                Paragraph(
+                    escape(item["body"]),
+                    body_style
+                )
+            )
+
+            story.append(Spacer(1, 8))
+
+        if doc_index < len(document_items) - 1:
+            story.append(PageBreak())
 
     doc.build(story)
+
     buffer.seek(0)
 
-    return buffer
+    return buffer.getvalue()
 
 
-st.subheader("Enter Details")
+# ---------------- SAFE FILE NAME ----------------
 
-topic = st.text_input(
-    "Topic",
-    placeholder="Enter your topic"
+def safe_name(name):
+
+    name = re.sub(
+        r'[\\/:*?"<>|]',
+        "",
+        name.strip()
+    )
+
+    name = re.sub(r"\s+", "_", name)
+
+    return name or "content"
+
+
+# ---------------- INPUT ----------------
+
+st.header("INPUT")
+
+title = st.text_input(
+    "SEO Title",
+    value="¿Cómo hablar con una persona en vivo?"
 )
 
+brand = st.text_input(
+    "Brand / Company",
+    value="Volaris"
+)
+
+topic = st.text_input(
+    "Main Topic",
+    value="Atención al cliente"
+)
+
+
+# ---------------- CONTENT SETTINGS ----------------
+
+st.header("CONTENT SETTINGS")
+
+question_count = st.number_input(
+    "Number of SEO Questions",
+    min_value=1,
+    max_value=50,
+    value=50,
+    step=5
+)
+
+st.info(
+    "PDF target: 10–12 pages. "
+    "Actual page count depends on content length."
+)
+
+
+# ---------------- KEYWORDS ----------------
+
+st.header("KEYWORDS (one per line)")
+
+uploaded = st.file_uploader(
+    "Import Keywords (TXT / CSV)",
+    type=["txt", "csv"]
+)
+
+if uploaded:
+
+    try:
+
+        content = uploaded.getvalue().decode("utf-8-sig")
+
+        if uploaded.name.endswith(".csv"):
+
+            rows = list(csv.reader(content.splitlines()))
+
+            imported = [
+                row[0].strip()
+                for row in rows
+                if row and row[0].strip()
+            ]
+
+        else:
+
+            imported = [
+                x.strip()
+                for x in content.splitlines()
+                if x.strip()
+            ]
+
+        st.session_state.keywords = "\n".join(imported)
+
+        st.success(
+            f"{len(imported)} keywords imported!"
+        )
+
+    except Exception as e:
+
+        st.error(f"Import error: {e}")
+
+
 keywords_text = st.text_area(
-    "Enter Keywords",
-    placeholder="Enter one keyword per line",
+    "Paste keywords here",
+    key="keywords",
     height=180
 )
 
-output_type = st.radio(
-    "Choose PDF Output",
-    ["Combined PDF", "Separate PDFs in ZIP"],
-    horizontal=True
-)
+keywords = [
+    x.strip()
+    for x in keywords_text.splitlines()
+    if x.strip()
+]
 
-if st.button("Generate PDF", type="primary"):
+st.write(f"**{len(keywords)} keywords**")
 
-    keywords = [
-        line.strip()
-        for line in keywords_text.splitlines()
-        if line.strip()
-    ]
 
-    if not topic.strip():
-        st.error("Please enter a topic.")
+col1, col2 = st.columns(2)
+
+with col1:
+
+    if st.button(
+        "Clear Keywords",
+        use_container_width=True
+    ):
+
+        st.session_state.keywords = ""
+        st.rerun()
+
+with col2:
+
+    if st.button(
+        "Reset",
+        use_container_width=True
+    ):
+
+        st.session_state.generated = []
+        st.session_state.keywords = ""
+        st.rerun()
+
+
+# ---------------- GENERATION ----------------
+
+st.header("GENERATION")
+
+if st.button(
+    "Generate Content",
+    type="primary",
+    use_container_width=True
+):
+
+    if not title.strip():
+
+        st.error("Please enter a title.")
+
+    elif not brand.strip():
+
+        st.error("Please enter a brand.")
+
+    elif not topic.strip():
+
+        st.error("Please enter a main topic.")
 
     elif not keywords:
-        st.error("Please enter at least one keyword.")
+
+        st.error("Please enter keywords.")
 
     else:
-        with st.spinner("Generating your PDF..."):
 
-            pdf_files = []
+        st.session_state.generated = []
 
-            for keyword in keywords:
-                content = generate_content(topic, keyword)
-                pdf_buffer = create_pdf(
-                    topic,
-                    keyword,
-                    content
-                )
+        progress = st.progress(0)
 
-                safe_name = re.sub(
-                    r"[^a-zA-Z0-9_-]+",
-                    "_",
-                    keyword
-                )
+        for index, keyword in enumerate(keywords):
 
-                pdf_files.append(
-                    (safe_name + ".pdf", pdf_buffer.getvalue())
-                )
+            document = generate_content(
+                title=title.strip(),
+                brand=brand.strip(),
+                topic=topic.strip(),
+                keyword=keyword,
+                question_count=int(question_count)
+            )
 
-            if output_type == "Combined PDF":
+            st.session_state.generated.append({
+                "keyword": keyword,
+                "document": document
+            })
 
-                combined_buffer = BytesIO()
+            progress.progress(
+                (index + 1) / len(keywords)
+            )
 
-                doc = SimpleDocTemplate(
-                    combined_buffer,
-                    pagesize=A4,
-                    rightMargin=0.65 * inch,
-                    leftMargin=0.65 * inch,
-                    topMargin=0.65 * inch,
-                    bottomMargin=0.65 * inch
-                )
+        st.success(
+            f"{len(keywords)} documents generated successfully!"
+        )
 
-                navy = colors.HexColor("#102C54")
-                styles = getSampleStyleSheet()
 
-                topic_style = ParagraphStyle(
-                    "CombinedTopic",
-                    parent=styles["Title"],
-                    fontName="Helvetica-Bold",
-                    fontSize=20,
-                    leading=26,
-                    textColor=navy,
-                    alignment=TA_LEFT,
-                    spaceAfter=14
-                )
+# ---------------- PREVIEW ----------------
 
-                keyword_style = ParagraphStyle(
-                    "CombinedKeyword",
-                    parent=styles["Heading2"],
-                    fontName="Helvetica-Bold",
-                    fontSize=15,
-                    leading=20,
-                    textColor=navy,
-                    alignment=TA_LEFT,
-                    spaceAfter=12
-                )
+generated = st.session_state.generated
 
-                question_style = ParagraphStyle(
-                    "CombinedQuestion",
-                    parent=styles["Heading2"],
-                    fontName="Helvetica-Bold",
-                    fontSize=13,
-                    leading=18,
-                    textColor=navy,
-                    alignment=TA_LEFT,
-                    spaceBefore=12,
-                    spaceAfter=6,
-                    keepWithNext=True
-                )
+col1, col2 = st.columns(2)
 
-                answer_style = ParagraphStyle(
-                    "CombinedAnswer",
-                    parent=styles["BodyText"],
-                    fontName="Helvetica",
-                    fontSize=10.5,
-                    leading=16,
-                    alignment=TA_LEFT,
-                    spaceAfter=10
-                )
+col1.metric("Generated PDFs", len(generated))
+col2.metric("Keywords Processed", len(generated))
 
-                story = []
+st.header("PREVIEW")
 
-                for index, keyword in enumerate(keywords):
+if generated:
 
-                    if index > 0:
-                        story.append(PageBreak())
+    selected = st.selectbox(
+        "Select keyword to preview",
+        range(len(generated)),
+        format_func=lambda x: generated[x]["keyword"]
+    )
 
-                    story.append(
-                        Paragraph(clean_text(topic), topic_style)
-                    )
+    document = generated[selected]["document"]
 
-                    story.append(
-                        Paragraph(
-                            "Keyword: " + clean_text(keyword),
-                            keyword_style
-                        )
-                    )
+    st.markdown(
+        f"<h2 style='color:{NAVY};text-align:left;'>"
+        f"{escape(document['title'])}</h2>",
+        unsafe_allow_html=True
+    )
 
-                    content = generate_content(topic, keyword)
+    for item in document["sections"]:
 
-                    for item in content:
-                        story.append(
-                            Paragraph(
-                                clean_text(item["question"]),
-                                question_style
-                            )
-                        )
+        st.markdown(
+            f"<h2 style='color:{NAVY};text-align:left;'>"
+            f"{escape(item['heading'])}</h2>",
+            unsafe_allow_html=True
+        )
 
-                        story.append(
-                            Paragraph(
-                                clean_text(item["answer"]),
-                                answer_style
-                            )
-                        )
+        st.write(item["body"])
 
-                doc.build(story)
-                combined_buffer.seek(0)
+    if st.button(
+        "Clear All",
+        use_container_width=True
+    ):
 
-                st.success("Your combined PDF is ready!")
+        st.session_state.generated = []
+        st.rerun()
 
-                st.download_button(
-                    "Download Combined PDF",
-                    data=combined_buffer,
-                    file_name="Kanchan_Combined_Content.pdf",
-                    mime="application/pdf"
-                )
+else:
 
-            else:
-                zip_buffer = BytesIO()
+    st.info("Generated content will appear here.")
 
-                with zipfile.ZipFile(
-                    zip_buffer,
-                    "w",
-                    zipfile.ZIP_DEFLATED
-                ) as zip_file:
 
-                    for filename, pdf_data in pdf_files:
-                        zip_file.writestr(filename, pdf_data)
+# ---------------- EXPORT ----------------
 
-                zip_buffer.seek(0)
+st.header("EXPORT TO PDF")
 
-                st.success("Your ZIP file is ready!")
+zip_name = st.text_input(
+    "ZIP file name",
+    value="content"
+)
 
-                st.download_button(
-                    "Download ZIP",
-                    data=zip_buffer,
-                    file_name="Kanchan_PDFs.zip",
-                    mime="application/zip"
-                )
+if generated:
+
+    base = safe_name(zip_name)
+
+    zip_buffer = BytesIO()
+
+    with zipfile.ZipFile(
+        zip_buffer,
+        "w",
+        zipfile.ZIP_DEFLATED
+    ) as zf:
+
+        for i, item in enumerate(generated, start=1):
+
+            pdf_data = make_pdf([
+                item["document"]
+            ])
+
+            filename = f"{base}_{i:03d}.pdf"
+
+            zf.writestr(filename, pdf_data)
+
+    st.download_button(
+        "⬇ Download ZIP — One PDF Per Keyword",
+        data=zip_buffer.getvalue(),
+        file_name=f"{base}.zip",
+        mime="application/zip",
+        use_container_width=True
+    )
+
+    combined_pdf = make_pdf([
+        item["document"]
+        for item in generated
+    ])
+
+    st.download_button(
+        "⬇ Single Combined PDF",
+        data=combined_pdf,
+        file_name=f"{base}_combined.pdf",
+        mime="application/pdf",
+        use_container_width=True
+    )
+
+    st.caption(
+        "Each keyword gets a separate PDF containing SEO questions and answers."
+    )
 
